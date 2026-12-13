@@ -1,0 +1,288 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>সোহানী 💖</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      background: radial-gradient(circle at center, #141829 0%, #05060a 100%);
+      color: #fff;
+      font-family: "Hind Siliguri", "Noto Sans Bengali", sans-serif;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      overflow: hidden;
+      user-select: none;
+    }
+
+    .card {
+      position: relative;
+      background: #05060a;
+      border-radius: 22px;
+      padding: 12px 12px 18px;
+      box-shadow: 0 25px 80px rgba(0, 0, 0, 0.9), 0 0 40px rgba(244, 63, 94, 0.14);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      max-width: 100%;
+    }
+
+    .canvas-wrap {
+      position: relative;
+      border-radius: 14px;
+      overflow: hidden;
+      background: #040508;
+    }
+
+    canvas {
+      display: block;
+      max-width: 100%;
+      height: auto;
+      touch-action: none;
+    }
+
+    .name-reveal {
+      margin-top: 14px;
+      text-align: center;
+      opacity: 0;
+      transform: translateY(10px) scale(0.96);
+      transition: opacity 0.8s ease, transform 0.8s ease;
+    }
+
+    .name-reveal.visible {
+      opacity: 1;
+      transform: translateY(0) scale(1);
+    }
+
+    .name-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 7px 26px;
+      border-radius: 999px;
+      background: linear-gradient(135deg, rgba(244, 63, 94, 0.16), rgba(168, 85, 247, 0.16));
+      border: 1px solid rgba(244, 114, 182, 0.42);
+      box-shadow: 0 0 22px rgba(244, 63, 94, 0.28);
+    }
+
+    .name-text {
+      font-size: 25px;
+      font-weight: 700;
+      letter-spacing: 1px;
+      background: linear-gradient(90deg, #ff7eb3, #fce7f3, #c084fc);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+
+    .name-heart {
+      font-size: 21px;
+    }
+  </style>
+</head>
+<body>
+  <audio id="bgMusic" src="song.mp3" autoplay loop playsinline preload="auto"></audio>
+
+  <div class="card">
+    <div class="canvas-wrap">
+      <canvas id="asciiCanvas"></canvas>
+    </div>
+
+    <div class="name-reveal" id="nameReveal">
+      <div class="name-badge">
+        <span class="name-heart">💖</span>
+        <span class="name-text">সোহানী</span>
+        <span class="name-heart">✨</span>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const IMAGE_SRC = "photo.jpg";
+    // খুব সূক্ষ্ম ও ভারসাম্যপূর্ণ অক্ষরের সেট যাতে চেহারা একদম ক্লিয়ার থাকে, ঝিকিমিকি না করে
+    const CHARS = "@#%+*=-:. ";
+
+    const canvas = document.getElementById("asciiCanvas");
+    const ctx = canvas.getContext("2d");
+    const sampleCanvas = document.createElement("canvas");
+    const sampleCtx = sampleCanvas.getContext("2d", { willReadFrequently: true });
+
+    const bgMusic = document.getElementById("bgMusic");
+    const nameReveal = document.getElementById("nameReveal");
+
+    let cols = 0;
+    let rows = 0;
+    let pixelData = null;
+    let pointer = { x: -9999, y: -9999, active: false };
+    let time = 0;
+
+    function startMusic() {
+      if (bgMusic.paused) {
+        bgMusic.play().catch(() => {});
+      }
+    }
+
+    window.addEventListener("load", startMusic);
+    ["click", "touchstart", "pointerdown", "keydown"].forEach((evt) => {
+      document.addEventListener(evt, startMusic, { once: true });
+    });
+
+    const img = new Image();
+    img.crossOrigin = "anonymous";
+    img.onload = () => prepareGrid();
+    img.src = IMAGE_SRC;
+
+    function prepareGrid() {
+      const maxW = Math.min(window.innerWidth - 56, 460);
+      const maxH = window.innerHeight - 145;
+      const aspect = img.naturalHeight / img.naturalWidth || 1.25;
+
+      let targetW = Math.max(260, Math.floor(maxW));
+      let targetH = Math.floor(targetW * aspect);
+
+      if (targetH > maxH && maxH > 260) {
+        targetH = Math.floor(maxH);
+        targetW = Math.floor(targetH / aspect);
+      }
+
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      canvas.style.width = targetW + "px";
+      canvas.style.height = targetH + "px";
+      canvas.width = Math.floor(targetW * dpr);
+      canvas.height = Math.floor(targetH * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+      // একদম ঘন ও সূক্ষ্ম গ্রিড যাতে মুখের ডিটেইলস পরিষ্কার বোঝা যায়
+      const cellSize = 3.5;
+      cols = Math.floor(targetW / cellSize);
+      rows = Math.floor(targetH / cellSize);
+
+      sampleCanvas.width = cols;
+      sampleCanvas.height = rows;
+      sampleCtx.clearRect(0, 0, cols, rows);
+      sampleCtx.drawImage(img, 0, 0, cols, rows);
+      pixelData = sampleCtx.getImageData(0, 0, cols, rows).data;
+
+      setTimeout(() => {
+        nameReveal.classList.add("visible");
+      }, 150);
+    }
+
+    function render() {
+      time += 0.025;
+
+      const viewW = parseFloat(canvas.style.width) || canvas.width;
+      const viewH = parseFloat(canvas.style.height) || canvas.height;
+
+      ctx.fillStyle = "#040508";
+      ctx.fillRect(0, 0, viewW, viewH);
+
+      // নিচে ছবির সফট বেস লেয়ার যাতে চেহারা স্থির ও পরিষ্কার থাকে
+      if (img.complete && img.naturalWidth > 0) {
+        ctx.save();
+        ctx.globalAlpha = 0.42;
+        ctx.drawImage(img, 0, 0, viewW, viewH);
+        ctx.restore();
+      }
+
+      if (pixelData && cols > 0 && rows > 0) {
+        const stepX = viewW / cols;
+        const stepY = viewH / rows;
+        const fontSize = Math.max(4, Math.min(stepX, stepY) * 1.18);
+
+        ctx.font = `600 ${fontSize.toFixed(1)}px ui-monospace, SFMono-Regular, Menlo, monospace`;
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+
+        for (let r = 0; r < rows; r++) {
+          for (let c = 0; c < cols; c++) {
+            const idx = (r * cols + c) * 4;
+            const red = pixelData[idx];
+            const green = pixelData[idx + 1];
+            const blue = pixelData[idx + 2];
+            const alpha = pixelData[idx + 3];
+
+            if (alpha < 20) continue;
+
+            const brightness = (0.299 * red + 0.587 * green + 0.114 * blue) / 255;
+            if (brightness < 0.05) continue;
+
+            const charIndex = Math.min(
+              CHARS.length - 2,
+              Math.floor((1 - brightness) * (CHARS.length - 1))
+            );
+            const ch = CHARS[charIndex];
+
+            let x = c * stepX + stepX / 2;
+            let y = r * stepY + stepY / 2;
+
+            // খুব সামান্য ও শান্ত নড়াচড়া যাতে মিটিমিটি বা ঝিকিমিকি না লাগে
+            x += Math.sin(time + r * 0.1 + c * 0.06) * 0.35;
+            y += Math.cos(time * 0.8 + c * 0.1) * 0.25;
+
+            const dx = x - pointer.x;
+            const dy = y - pointer.y;
+            const dist = Math.hypot(dx, dy);
+            const radius = 55;
+
+            if (pointer.active && dist < radius && dist > 0.1) {
+              const force = (radius - dist) / radius;
+              x += (dx / dist) * force * 7;
+              y += (dy / dist) * force * 7;
+            }
+
+            ctx.fillStyle = `rgba(${red}, ${green}, ${blue}, 0.92)`;
+            ctx.fillText(ch, x, y);
+          }
+        }
+      }
+
+      requestAnimationFrame(render);
+    }
+
+    function updatePointer(clientX, clientY) {
+      const rect = canvas.getBoundingClientRect();
+      pointer.x = clientX - rect.left;
+      pointer.y = clientY - rect.top;
+      pointer.active = true;
+    }
+
+    canvas.addEventListener("mousemove", (e) => updatePointer(e.clientX, e.clientY));
+    canvas.addEventListener("mouseleave", () => {
+      pointer.active = false;
+    });
+
+    canvas.addEventListener(
+      "touchmove",
+      (e) => {
+        if (e.touches.length > 0) {
+          updatePointer(e.touches[0].clientX, e.touches[0].clientY);
+        }
+      },
+      { passive: true }
+    );
+    canvas.addEventListener("touchend", () => {
+      pointer.active = false;
+    });
+
+    window.addEventListener("resize", () => {
+      if (img.complete && img.naturalWidth > 0) {
+        prepareGrid();
+      }
+    });
+
+    render();
+  </script>
+</body>
+</html>
